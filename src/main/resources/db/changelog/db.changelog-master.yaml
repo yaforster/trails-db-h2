@@ -1,3 +1,5 @@
 databaseChangeLog:
   - include:
       file: db/changelog/001-h2-baseline.yaml
+  - include:
+      file: db/changelog/002-global-tags.yaml
