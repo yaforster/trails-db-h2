@@ -1,5 +1,8 @@
 package io.github.yaforster.trails.adapter.h2.result.run;
 
+import io.github.yaforster.trails.adapter.h2.application.ApplicationEntity;
+import io.github.yaforster.trails.adapter.h2.stage.StageEntity;
+import io.github.yaforster.trails.adapter.h2.tag.TagEntity;
 import io.github.yaforster.trails.app.services.ActionResultQueryService;
 import io.github.yaforster.trails.app.services.ActionResultScreenshotQueryService;
 import io.github.yaforster.trails.app.services.ArtifactQueryService;
@@ -7,6 +10,8 @@ import io.github.yaforster.trails.app.services.TestPathResultQueryService;
 import io.github.yaforster.trails.app.services.TestRunResultDatabaseService;
 import io.github.yaforster.trails.app.services.TestSetResultQueryService;
 import io.github.yaforster.trails.core.data.ResultIndicator;
+import io.github.yaforster.trails.core.data.TagFilter;
+import io.github.yaforster.trails.core.data.TagMatchMode;
 import io.github.yaforster.trails.core.persisted.PersistedActionResult;
 import io.github.yaforster.trails.core.test.Browser;
 import io.github.yaforster.trails.core.test.FileData;
@@ -54,6 +59,46 @@ class H2ResultHierarchyPersistenceTest {
     private EntityManager entityManager;
     @Autowired
     private JdbcTemplate database;
+
+    @Test
+    void shouldReloadTagSnapshots_withoutAnOpenPersistenceContext() {
+        TaggedRunContext context = transactions.execute(status -> {
+            ApplicationEntity application = new ApplicationEntity().setLabel("tagged application");
+            entityManager.persist(application);
+            StageEntity stage = new StageEntity().setApplicationId(application.getId())
+                                                 .setLabel("tagged stage")
+                                                 .setUrl("https://example.com");
+            entityManager.persist(stage);
+            TagEntity tag = new TagEntity().setLabel("regression")
+                                           .setNormalizedLabel("regression");
+            entityManager.persist(tag);
+            return new TaggedRunContext(application.getId(), stage.getId(), tag.getId());
+        });
+        TestRunResult base = result("tagged hierarchy", "proof.bin");
+        TestRunResult tagged = new TestRunResult(base.testResults(), base.timestamp(), base.indicator(),
+                context.applicationId(), context.stageId(), base.testPlanID(), base.label(), List.of(context.tagId()));
+        Long runId = store(tagged);
+
+        var byReference = runs.getTestRunResult(new TestRunResultDatabaseService.TestRunReference(runId))
+                              .orElseThrow();
+        var byDetails = runs.getTestRunResult(new TestRunResultDatabaseService.TestRunResultDetails(
+                context.applicationId(), context.stageId(), runId))
+                            .orElseThrow();
+        assertThat(byReference.tagIds()).containsExactly(context.tagId());
+        assertThat(byDetails.tagIds()).containsExactly(context.tagId());
+
+        for (TagFilter filter : List.of(TagFilter.none(), new TagFilter(List.of(context.tagId()), TagMatchMode.ANY),
+                new TagFilter(List.of(context.tagId()), TagMatchMode.ALL))) {
+            var page = runs.listTestRuns(new TestRunResultDatabaseService.TestRunPage(context.applicationId(),
+                    context.stageId(), 0, 10, filter))
+                           .orElseThrow();
+            assertThat(page.items()).singleElement()
+                                    .satisfies(run -> assertThat(run.tagIds()).containsExactly(context.tagId()));
+        }
+    }
+
+    private record TaggedRunContext(Long applicationId, Long stageId, Long tagId) {
+    }
 
     @Test
     void shouldReloadStoredRunSetPathAndOrderedActionResults_afterCommit() {

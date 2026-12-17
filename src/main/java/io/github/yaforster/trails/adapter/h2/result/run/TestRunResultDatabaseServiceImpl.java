@@ -36,6 +36,7 @@ public class TestRunResultDatabaseServiceImpl implements TestRunResultDatabaseSe
     private final TagFilteredTestRunQuery tagFilteredRuns;
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<PersistedTestRunResult> getTestRunResult(TestRunResultDetails testRunResultDetails) {
         Optional<TestRunResultEntity> testRunResult = repository.findByApplicationIdAndStageIdAndId(
                 testRunResultDetails.applicationId(), testRunResultDetails.stageId(), testRunResultDetails.testRunId());
@@ -43,12 +44,14 @@ public class TestRunResultDatabaseServiceImpl implements TestRunResultDatabaseSe
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<PersistedTestRunResult> getTestRunResult(TestRunReference testRunReference) {
         return repository.findById(testRunReference.testRunId())
                          .map(testRunResultEntityMapper::toPersisted);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<PagedResult<PersistedTestRunResult>> listTestRuns(TestRunPage testRunPage) {
         StageDatabaseService.StageDetails stage = new StageDatabaseService.StageDetails(testRunPage.applicationId(),
                 testRunPage.stageId(), true);
@@ -86,6 +89,7 @@ public class TestRunResultDatabaseServiceImpl implements TestRunResultDatabaseSe
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<PersistedTestRunHistory> getTestRunHistory(TestPlanHistory testPlanHistory) {
         PersistedTestPlanDetails testPlan = new PersistedTestPlanDetails(testPlanHistory.applicationId(),
                 testPlanHistory.stageId(), testPlanHistory.testPlanId(), true);

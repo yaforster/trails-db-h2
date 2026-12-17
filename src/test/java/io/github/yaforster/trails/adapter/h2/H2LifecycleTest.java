@@ -33,7 +33,7 @@ class H2LifecycleTest {
             assertThat(reopened.getBean(ApplicationDatabaseService.class)
                                .existsByLabel("retained")).isTrue();
             assertThat(reopened.getBean(JdbcTemplate.class)
-                               .queryForObject("select count(*) from databasechangelog", Integer.class)).isEqualTo(59);
+                               .queryForObject("select count(*) from databasechangelog", Integer.class)).isEqualTo(60);
         }
     }
 
@@ -87,7 +87,7 @@ class H2LifecycleTest {
                 Integer appliedChanges = application.getBean(JdbcTemplate.class)
                                                     .queryForObject("select count(*) from databasechangelog",
                                                             Integer.class);
-                assertThat(appliedChanges).isEqualTo(59);
+                assertThat(appliedChanges).isEqualTo(60);
             }
         } finally {
             server.stop();
