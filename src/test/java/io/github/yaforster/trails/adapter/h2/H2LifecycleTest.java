@@ -3,6 +3,7 @@ package io.github.yaforster.trails.adapter.h2;
 import io.github.yaforster.trails.app.services.ApplicationDatabaseService;
 import io.github.yaforster.trails.core.definition.ApplicationDefinition;
 import org.h2.tools.Server;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.WebApplicationType;
@@ -21,15 +22,28 @@ class H2LifecycleTest {
     Path directory;
 
     @Test
+    @DisplayName("Should Retain Applications And Liquibase History when File Database Reopens")
     void shouldRetainApplicationsAndLiquibaseHistory_whenFileDatabaseReopens() {
         String url = "jdbc:h2:file:" + directory.resolve("trails")
                                                 .toAbsolutePath();
-        try (ConfigurableApplicationContext first = start(url)) {
+        SpringApplicationBuilder application = new SpringApplicationBuilder(
+                H2TestApplication.class).web(WebApplicationType.NONE)
+                                        .properties("spring.datasource.url=" + url, "spring.datasource.username=sa",
+                                                "spring.datasource.password=",
+                                                "spring.datasource.driver-class-name=org.h2.Driver",
+                                                "spring.jpa.hibernate.ddl-auto=validate");
+        try (ConfigurableApplicationContext first = application.run()) {
             first.getBean(ApplicationDatabaseService.class)
                  .storeApplication(new ApplicationDefinition("retained"));
         }
 
-        try (ConfigurableApplicationContext reopened = start(url)) {
+        SpringApplicationBuilder reopenedApplication = new SpringApplicationBuilder(
+                H2TestApplication.class).web(WebApplicationType.NONE)
+                                        .properties("spring.datasource.url=" + url, "spring.datasource.username=sa",
+                                                "spring.datasource.password=",
+                                                "spring.datasource.driver-class-name=org.h2.Driver",
+                                                "spring.jpa.hibernate.ddl-auto=validate");
+        try (ConfigurableApplicationContext reopened = reopenedApplication.run()) {
             assertThat(reopened.getBean(ApplicationDatabaseService.class)
                                .existsByLabel("retained")).isTrue();
             assertThat(reopened.getBean(JdbcTemplate.class)
@@ -38,49 +52,89 @@ class H2LifecycleTest {
     }
 
     @Test
+    @DisplayName("Should Lose Applications when Memory Database Closes")
     void shouldLoseApplications_whenMemoryDatabaseCloses() {
         String url = "jdbc:h2:mem:ephemeral-lifecycle";
-        try (ConfigurableApplicationContext first = start(url)) {
+        SpringApplicationBuilder application = new SpringApplicationBuilder(
+                H2TestApplication.class).web(WebApplicationType.NONE)
+                                        .properties("spring.datasource.url=" + url, "spring.datasource.username=sa",
+                                                "spring.datasource.password=",
+                                                "spring.datasource.driver-class-name=org.h2.Driver",
+                                                "spring.jpa.hibernate.ddl-auto=validate");
+        try (ConfigurableApplicationContext first = application.run()) {
             first.getBean(ApplicationDatabaseService.class)
                  .storeApplication(new ApplicationDefinition("ephemeral"));
         }
 
-        try (ConfigurableApplicationContext reopened = start(url)) {
+        SpringApplicationBuilder reopenedApplication = new SpringApplicationBuilder(
+                H2TestApplication.class).web(WebApplicationType.NONE)
+                                        .properties("spring.datasource.url=" + url, "spring.datasource.username=sa",
+                                                "spring.datasource.password=",
+                                                "spring.datasource.driver-class-name=org.h2.Driver",
+                                                "spring.jpa.hibernate.ddl-auto=validate");
+        try (ConfigurableApplicationContext reopened = reopenedApplication.run()) {
             assertThat(reopened.getBean(ApplicationDatabaseService.class)
                                .existsByLabel("ephemeral")).isFalse();
         }
     }
 
     @Test
+    @DisplayName("Should Fail Startup when Database File Is Missing And Creation Disabled")
     void shouldFailStartup_whenDatabaseFileIsMissingAndCreationDisabled() {
         String url = "jdbc:h2:file:" + directory.resolve("missing-parent")
                                                 .resolve("trails")
                                                 .toAbsolutePath()
                 + ";IFEXISTS=TRUE";
 
-        assertThatThrownBy(() -> start(url)).isInstanceOf(Exception.class);
+        SpringApplicationBuilder application = new SpringApplicationBuilder(
+                H2TestApplication.class).web(WebApplicationType.NONE)
+                                        .properties("spring.datasource.url=" + url, "spring.datasource.username=sa",
+                                                "spring.datasource.password=",
+                                                "spring.datasource.driver-class-name=org.h2.Driver",
+                                                "spring.jpa.hibernate.ddl-auto=validate");
+        assertThatThrownBy(application::run).isInstanceOf(Exception.class);
     }
 
     @Test
+    @DisplayName("Should Fail Startup when Existing File Schema Has Lost An Entity Table")
     void shouldFailStartup_whenExistingFileSchemaHasLostAnEntityTable() {
         String url = "jdbc:h2:file:" + directory.resolve("damaged")
                                                 .toAbsolutePath();
-        try (ConfigurableApplicationContext first = start(url)) {
+        SpringApplicationBuilder application = new SpringApplicationBuilder(
+                H2TestApplication.class).web(WebApplicationType.NONE)
+                                        .properties("spring.datasource.url=" + url, "spring.datasource.username=sa",
+                                                "spring.datasource.password=",
+                                                "spring.datasource.driver-class-name=org.h2.Driver",
+                                                "spring.jpa.hibernate.ddl-auto=validate");
+        try (ConfigurableApplicationContext first = application.run()) {
             first.getBean(JdbcTemplate.class)
                  .execute("drop table application_entity");
         }
 
-        assertThatThrownBy(() -> start(url)).hasStackTraceContaining("Schema validation: missing table")
-                                            .hasStackTraceContaining("application_entity");
+        SpringApplicationBuilder reopenedApplication = new SpringApplicationBuilder(
+                H2TestApplication.class).web(WebApplicationType.NONE)
+                                        .properties("spring.datasource.url=" + url, "spring.datasource.username=sa",
+                                                "spring.datasource.password=",
+                                                "spring.datasource.driver-class-name=org.h2.Driver",
+                                                "spring.jpa.hibernate.ddl-auto=validate");
+        assertThatThrownBy(reopenedApplication::run).hasStackTraceContaining("Schema validation: missing table")
+                                                    .hasStackTraceContaining("application_entity");
     }
 
     @Test
+    @DisplayName("Should Persist Applications when Connected To Remote H2 Server")
     void shouldPersistApplications_whenConnectedToRemoteH2Server() throws Exception {
         Server server = Server.createTcpServer("-tcpPort", "0", "-ifNotExists")
                               .start();
         try {
             String url = "jdbc:h2:tcp://localhost:" + server.getPort() + "/mem:remote-lifecycle";
-            try (ConfigurableApplicationContext application = start(url)) {
+            SpringApplicationBuilder builder = new SpringApplicationBuilder(
+                    H2TestApplication.class).web(WebApplicationType.NONE)
+                                            .properties("spring.datasource.url=" + url, "spring.datasource.username=sa",
+                                                    "spring.datasource.password=",
+                                                    "spring.datasource.driver-class-name=org.h2.Driver",
+                                                    "spring.jpa.hibernate.ddl-auto=validate");
+            try (ConfigurableApplicationContext application = builder.run()) {
                 ApplicationDatabaseService database = application.getBean(ApplicationDatabaseService.class);
                 database.storeApplication(new ApplicationDefinition("remote"));
                 assertThat(database.existsByLabel("remote")).isTrue();
@@ -95,23 +149,27 @@ class H2LifecycleTest {
     }
 
     @Test
+    @DisplayName("Should Reject Non H2 Jdbc Url before Opening Database")
     void shouldRejectNonH2JdbcUrl_beforeOpeningDatabase() {
-        assertThatThrownBy(() -> start("jdbc:mysql://localhost/trails")).hasMessageContaining("an H2 JDBC URL");
+        SpringApplicationBuilder application = new SpringApplicationBuilder(
+                H2TestApplication.class).web(WebApplicationType.NONE)
+                                        .properties("spring.datasource.url=jdbc:mysql://localhost/trails",
+                                                "spring.datasource.username=sa", "spring.datasource.password=",
+                                                "spring.datasource.driver-class-name=org.h2.Driver",
+                                                "spring.jpa.hibernate.ddl-auto=validate");
+        assertThatThrownBy(application::run).hasMessageContaining("an H2 JDBC URL");
     }
 
     @Test
+    @DisplayName("Should Reject Implicit Memory Database when Datasource Url Is Missing")
     void shouldRejectImplicitMemoryDatabase_whenDatasourceUrlIsMissing() {
-        assertThatThrownBy(() -> start("")).hasMessageContaining("Configure spring.datasource.url");
-    }
-
-    private ConfigurableApplicationContext start(String url) {
-        return new SpringApplicationBuilder(H2TestApplication.class).web(WebApplicationType.NONE)
-                                                                    .properties("spring.datasource.url=" + url,
-                                                                            "spring.datasource.username=sa",
-                                                                            "spring.datasource.password=",
-                                                                            "spring.datasource.driver-class-name=org.h2.Driver",
-                                                                            "spring.jpa.hibernate.ddl-auto=validate")
-                                                                    .run();
+        SpringApplicationBuilder application = new SpringApplicationBuilder(
+                H2TestApplication.class).web(WebApplicationType.NONE)
+                                        .properties("spring.datasource.url=", "spring.datasource.username=sa",
+                                                "spring.datasource.password=",
+                                                "spring.datasource.driver-class-name=org.h2.Driver",
+                                                "spring.jpa.hibernate.ddl-auto=validate");
+        assertThatThrownBy(application::run).hasMessageContaining("Configure spring.datasource.url");
     }
 
 }

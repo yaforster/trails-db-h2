@@ -3,6 +3,7 @@ package io.github.yaforster.trails.adapter.h2;
 import io.github.yaforster.trails.sdk.composition.TrailsPersistenceRegistration;
 import io.github.yaforster.trails.sdk.composition.TrailsCompositionValidator;
 import io.github.yaforster.trails.sdk.composition.AdapterId;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -23,17 +24,20 @@ class TrailsH2AutoConfigurationTest {
     private TrailsPersistenceRegistration persistenceRegistration;
 
     @Test
+    @DisplayName("Should Register The H2 Adapter Identifier")
     void shouldRegisterTheH2AdapterIdentifier() {
         assertThat(persistenceRegistration.adapterId()
                                           .value()).isEqualTo("h2");
     }
 
     @Test
+    @DisplayName("Should Register Every Required Persistence Port")
     void shouldRegisterEveryRequiredPersistencePort() {
         assertThat(persistenceRegistration.ports()).hasNoNullFieldsOrProperties();
     }
 
     @Test
+    @DisplayName("Should Reject Duplicate Persistence when Another Sdk Provider Is Present")
     void shouldRejectDuplicatePersistence_whenAnotherSdkProviderIsPresent() {
         TrailsPersistenceRegistration customerProvider = new TrailsPersistenceRegistration(new AdapterId("customer"),
                 persistenceRegistration.ports());

@@ -21,6 +21,7 @@ import io.github.yaforster.trails.core.test.TestRunResult;
 import io.github.yaforster.trails.core.test.TestSetResult;
 import io.github.yaforster.trails.core.test.result.Success;
 import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -29,7 +30,6 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.sql.Timestamp;
-import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 
@@ -61,7 +61,8 @@ class H2ResultHierarchyPersistenceTest {
     private JdbcTemplate database;
 
     @Test
-    void shouldReloadTagSnapshots_withoutAnOpenPersistenceContext() {
+    @DisplayName("A run loaded by reference retains its tag snapshot")
+    void shouldReloadTagSnapshotByReference() {
         TaggedRunContext context = transactions.execute(status -> {
             ApplicationEntity application = new ApplicationEntity().setLabel("tagged application");
             entityManager.persist(application);
@@ -69,108 +70,170 @@ class H2ResultHierarchyPersistenceTest {
                                                  .setLabel("tagged stage")
                                                  .setUrl("https://example.com");
             entityManager.persist(stage);
-            TagEntity tag = new TagEntity().setLabel("regression")
-                                           .setNormalizedLabel("regression");
+            TagEntity tag = new TagEntity().setLabel("regression-shouldReloadTagSnapshotByReference")
+                                           .setNormalizedLabel("regression-shouldReloadTagSnapshotByReference");
             entityManager.persist(tag);
             return new TaggedRunContext(application.getId(), stage.getId(), tag.getId());
         });
-        TestRunResult base = result("tagged hierarchy", "proof.bin");
-        TestRunResult tagged = new TestRunResult(base.testResults(), base.timestamp(), base.indicator(),
-                context.applicationId(), context.stageId(), base.testPlanID(), base.label(), List.of(context.tagId()));
-        Long runId = store(tagged);
+        Timestamp timestamp = Timestamp.valueOf("2026-01-01 00:00:00");
+        TestRunResult tagged = new TestRunResult(List.of(), timestamp, ResultIndicator.SUCCESS, context.applicationId(),
+                context.stageId(), 3L, "tagged run", List.of(context.tagId()));
+        Long runId = transactions.execute(status -> {
+            Long id = runs.storeTestRunResult(tagged)
+                          .id();
+            entityManager.flush();
+            entityManager.clear();
+            return id;
+        });
+        var result = runs.getTestRunResult(new TestRunResultDatabaseService.TestRunReference(runId))
+                         .orElseThrow();
 
-        var byReference = runs.getTestRunResult(new TestRunResultDatabaseService.TestRunReference(runId))
-                              .orElseThrow();
-        var byDetails = runs.getTestRunResult(new TestRunResultDatabaseService.TestRunResultDetails(
-                context.applicationId(), context.stageId(), runId))
-                            .orElseThrow();
-        assertThat(byReference.tagIds()).containsExactly(context.tagId());
-        assertThat(byDetails.tagIds()).containsExactly(context.tagId());
+        assertThat(result.tagIds()).containsExactly(context.tagId());
+    }
 
-        for (TagFilter filter : List.of(TagFilter.none(), new TagFilter(List.of(context.tagId()), TagMatchMode.ANY),
-                new TagFilter(List.of(context.tagId()), TagMatchMode.ALL))) {
-            var page = runs.listTestRuns(new TestRunResultDatabaseService.TestRunPage(context.applicationId(),
-                    context.stageId(), 0, 10, filter))
-                           .orElseThrow();
-            assertThat(page.items()).singleElement()
-                                    .satisfies(run -> assertThat(run.tagIds()).containsExactly(context.tagId()));
-        }
+    @Test
+    @DisplayName("A run loaded by application and stage retains its tag snapshot")
+    void shouldReloadTagSnapshotByDetails() {
+        TaggedRunContext context = transactions.execute(status -> {
+            ApplicationEntity application = new ApplicationEntity().setLabel("tagged application");
+            entityManager.persist(application);
+            StageEntity stage = new StageEntity().setApplicationId(application.getId())
+                                                 .setLabel("tagged stage")
+                                                 .setUrl("https://example.com");
+            entityManager.persist(stage);
+            TagEntity tag = new TagEntity().setLabel("regression-shouldReloadTagSnapshotByDetails")
+                                           .setNormalizedLabel("regression-shouldReloadTagSnapshotByDetails");
+            entityManager.persist(tag);
+            return new TaggedRunContext(application.getId(), stage.getId(), tag.getId());
+        });
+        Timestamp timestamp = Timestamp.valueOf("2026-01-01 00:00:00");
+        TestRunResult tagged = new TestRunResult(List.of(), timestamp, ResultIndicator.SUCCESS, context.applicationId(),
+                context.stageId(), 3L, "tagged run", List.of(context.tagId()));
+        Long runId = transactions.execute(status -> {
+            Long id = runs.storeTestRunResult(tagged)
+                          .id();
+            entityManager.flush();
+            entityManager.clear();
+            return id;
+        });
+        var details = new TestRunResultDatabaseService.TestRunResultDetails(context.applicationId(), context.stageId(),
+                runId);
+        var result = runs.getTestRunResult(details)
+                         .orElseThrow();
+
+        assertThat(result.tagIds()).containsExactly(context.tagId());
+    }
+
+    @Test
+    @DisplayName("An unfiltered run page retains tag snapshots")
+    void shouldReloadTagSnapshotInUnfilteredPage() {
+        TaggedRunContext context = transactions.execute(status -> {
+            ApplicationEntity application = new ApplicationEntity().setLabel("tagged application");
+            entityManager.persist(application);
+            StageEntity stage = new StageEntity().setApplicationId(application.getId())
+                                                 .setLabel("tagged stage")
+                                                 .setUrl("https://example.com");
+            entityManager.persist(stage);
+            TagEntity tag = new TagEntity().setLabel("regression-shouldReloadTagSnapshotInUnfilteredPage")
+                                           .setNormalizedLabel("regression-shouldReloadTagSnapshotInUnfilteredPage");
+            entityManager.persist(tag);
+            return new TaggedRunContext(application.getId(), stage.getId(), tag.getId());
+        });
+        Timestamp timestamp = Timestamp.valueOf("2026-01-01 00:00:00");
+        TestRunResult tagged = new TestRunResult(List.of(), timestamp, ResultIndicator.SUCCESS, context.applicationId(),
+                context.stageId(), 3L, "tagged run", List.of(context.tagId()));
+        Long runId = transactions.execute(status -> {
+            Long id = runs.storeTestRunResult(tagged)
+                          .id();
+            entityManager.flush();
+            entityManager.clear();
+            return id;
+        });
+        var query = new TestRunResultDatabaseService.TestRunPage(context.applicationId(), context.stageId(), 0, 10,
+                TagFilter.none());
+        var page = runs.listTestRuns(query)
+                       .orElseThrow();
+
+        assertThat(page.items()).singleElement()
+                                .satisfies(run -> assertThat(run.tagIds()).containsExactly(context.tagId()));
+    }
+
+    @Test
+    @DisplayName("A run page matching any tag retains tag snapshots")
+    void shouldReloadTagSnapshotInAnyMatchPage() {
+        TaggedRunContext context = transactions.execute(status -> {
+            ApplicationEntity application = new ApplicationEntity().setLabel("tagged application");
+            entityManager.persist(application);
+            StageEntity stage = new StageEntity().setApplicationId(application.getId())
+                                                 .setLabel("tagged stage")
+                                                 .setUrl("https://example.com");
+            entityManager.persist(stage);
+            TagEntity tag = new TagEntity().setLabel("regression-shouldReloadTagSnapshotInAnyMatchPage")
+                                           .setNormalizedLabel("regression-shouldReloadTagSnapshotInAnyMatchPage");
+            entityManager.persist(tag);
+            return new TaggedRunContext(application.getId(), stage.getId(), tag.getId());
+        });
+        Timestamp timestamp = Timestamp.valueOf("2026-01-01 00:00:00");
+        TestRunResult tagged = new TestRunResult(List.of(), timestamp, ResultIndicator.SUCCESS, context.applicationId(),
+                context.stageId(), 3L, "tagged run", List.of(context.tagId()));
+        Long runId = transactions.execute(status -> {
+            Long id = runs.storeTestRunResult(tagged)
+                          .id();
+            entityManager.flush();
+            entityManager.clear();
+            return id;
+        });
+        TagFilter filter = new TagFilter(List.of(context.tagId()), TagMatchMode.ANY);
+        var query = new TestRunResultDatabaseService.TestRunPage(context.applicationId(), context.stageId(), 0, 10,
+                filter);
+        var page = runs.listTestRuns(query)
+                       .orElseThrow();
+
+        assertThat(page.items()).singleElement()
+                                .satisfies(run -> assertThat(run.tagIds()).containsExactly(context.tagId()));
+    }
+
+    @Test
+    @DisplayName("A run page matching all tags retains tag snapshots")
+    void shouldReloadTagSnapshotInAllMatchPage() {
+        TaggedRunContext context = transactions.execute(status -> {
+            ApplicationEntity application = new ApplicationEntity().setLabel("tagged application");
+            entityManager.persist(application);
+            StageEntity stage = new StageEntity().setApplicationId(application.getId())
+                                                 .setLabel("tagged stage")
+                                                 .setUrl("https://example.com");
+            entityManager.persist(stage);
+            TagEntity tag = new TagEntity().setLabel("regression-shouldReloadTagSnapshotInAllMatchPage")
+                                           .setNormalizedLabel("regression-shouldReloadTagSnapshotInAllMatchPage");
+            entityManager.persist(tag);
+            return new TaggedRunContext(application.getId(), stage.getId(), tag.getId());
+        });
+        Timestamp timestamp = Timestamp.valueOf("2026-01-01 00:00:00");
+        TestRunResult tagged = new TestRunResult(List.of(), timestamp, ResultIndicator.SUCCESS, context.applicationId(),
+                context.stageId(), 3L, "tagged run", List.of(context.tagId()));
+        Long runId = transactions.execute(status -> {
+            Long id = runs.storeTestRunResult(tagged)
+                          .id();
+            entityManager.flush();
+            entityManager.clear();
+            return id;
+        });
+        TagFilter filter = new TagFilter(List.of(context.tagId()), TagMatchMode.ALL);
+        var query = new TestRunResultDatabaseService.TestRunPage(context.applicationId(), context.stageId(), 0, 10,
+                filter);
+        var page = runs.listTestRuns(query)
+                       .orElseThrow();
+
+        assertThat(page.items()).singleElement()
+                                .satisfies(run -> assertThat(run.tagIds()).containsExactly(context.tagId()));
     }
 
     private record TaggedRunContext(Long applicationId, Long stageId, Long tagId) {
     }
 
     @Test
-    void shouldReloadStoredRunSetPathAndOrderedActionResults_afterCommit() {
-        Long runId = store(result("hierarchy", "proof.bin"));
-
-        Long setId = oneId("select id from test_set_result_entity where test_run_id = ?", runId);
-        Long pathId = oneId("select id from test_path_result_entity where test_set_result_id = ?", setId);
-        List<PersistedActionResult> reloaded = actions.listActionResultChain(pathId)
-                                                      .orElseThrow();
-
-        assertThat(List.of(runs.getTestRunResult(new TestRunResultDatabaseService.TestRunReference(runId))
-                               .orElseThrow()
-                               .label(),
-                sets.getTestSetResult(setId)
-                    .orElseThrow()
-                    .testPlanLabel(),
-                paths.getPathResult(pathId)
-                     .orElseThrow()
-                     .pathLabel(),
-                reloaded.getFirst()
-                        .label(),
-                reloaded.getLast()
-                        .label(),
-                reloaded.getFirst()
-                        .actionId(),
-                reloaded.getLast()
-                        .actionId())).containsExactly("hierarchy", "hierarchy", "Path 1", "first", "second", 11L, 22L);
-    }
-
-    @Test
-    void shouldReloadActionScreenshotAndDownloadedFileBytes_afterCommit() {
-        Long runId = store(result("binary-hierarchy", "proof.bin"));
-        Long setId = oneId("select id from test_set_result_entity where test_run_id = ?", runId);
-        Long pathId = oneId("select id from test_path_result_entity where test_set_result_id = ?", setId);
-        Long actionId = actions.listActionResultChain(pathId)
-                               .orElseThrow()
-                               .getFirst()
-                               .id();
-        Long fileId = oneId("select id from downloaded_file_entity where test_path_result_id = ?", pathId);
-
-        byte[] screenshot = screenshots.findInPath(
-                new ActionResultScreenshotQueryService.PathActionScreenshot(pathId, actionId))
-                                       .orElseThrow()
-                                       .content();
-        byte[] download = artifacts.findArtifactInPath(new ArtifactQueryService.PathArtifact(pathId, fileId))
-                                   .orElseThrow()
-                                   .content();
-
-        assertThat(List.of(Arrays.toString(screenshot), Arrays.toString(download))).containsExactly("[0, -1, 42]",
-                "[0, -2, 12]");
-    }
-
-    @Test
-    void shouldRollBackEveryResultTable_whenDownloadedFileViolatesSchemaConstraint() {
-        List<Long> before = resultRowCounts();
-        TestRunResult result = result("rollback", "x".repeat(300));
-
-        assertThatThrownBy(() -> store(result)).isInstanceOf(Exception.class);
-        assertThat(resultRowCounts()).isEqualTo(before);
-    }
-
-    private Long store(TestRunResult result) {
-        return transactions.execute(status -> {
-            Long id = runs.storeTestRunResult(result)
-                          .id();
-            entityManager.flush();
-            entityManager.clear();
-            return id;
-        });
-    }
-
-    private TestRunResult result(String label, String fileName) {
+    @DisplayName("A committed run retains its label")
+    void shouldReloadRunLabelAfterCommit() {
         Timestamp timestamp = Timestamp.valueOf("2026-01-01 00:00:00");
         Success first = Success.builder()
                                .actionID(11L)
@@ -185,24 +248,316 @@ class H2ResultHierarchyPersistenceTest {
                                 .resultMessage("ok")
                                 .build();
         TestPathResult path = new TestPathResult(List.of(first, second),
-                List.of(new FileData(new byte[]{0, (byte) 0xfe, 12}, fileName)));
+                List.of(new FileData(new byte[]{0, (byte) 0xfe, 12}, "proof.bin")));
         TestCaseResult testCase = new TestCaseResult(timestamp, Browser.CHROME, List.of(path));
-        TestSetResult set = new TestSetResult(testCase, 1, Browser.CHROME, label);
-        return new TestRunResult(List.of(set), timestamp, ResultIndicator.SUCCESS, 1L, 2L, 3L, label);
+        TestSetResult set = new TestSetResult(testCase, 1, Browser.CHROME, "hierarchy");
+        TestRunResult result = new TestRunResult(List.of(set), timestamp, ResultIndicator.SUCCESS, 1L, 2L, 3L,
+                "hierarchy");
+        Long runId = transactions.execute(status -> {
+            Long id = runs.storeTestRunResult(result)
+                          .id();
+            entityManager.flush();
+            entityManager.clear();
+            return id;
+        });
+
+        assertThat(runs.getTestRunResult(new TestRunResultDatabaseService.TestRunReference(runId))
+                       .orElseThrow()
+                       .label()).isEqualTo("hierarchy");
     }
 
-    private Long oneId(String sql, Long parentId) {
-        return database.queryForObject(sql, Long.class, parentId);
+    @Test
+    @DisplayName("A committed test set retains its plan label")
+    void shouldReloadSetLabelAfterCommit() {
+        Timestamp timestamp = Timestamp.valueOf("2026-01-01 00:00:00");
+        Success first = Success.builder()
+                               .actionID(11L)
+                               .label("first")
+                               .resultMessage("ok")
+                               .base64Screenshot(Base64.getEncoder()
+                                                       .encodeToString(new byte[]{0, (byte) 0xff, 42}))
+                               .build();
+        Success second = Success.builder()
+                                .actionID(22L)
+                                .label("second")
+                                .resultMessage("ok")
+                                .build();
+        TestPathResult path = new TestPathResult(List.of(first, second),
+                List.of(new FileData(new byte[]{0, (byte) 0xfe, 12}, "proof.bin")));
+        TestCaseResult testCase = new TestCaseResult(timestamp, Browser.CHROME, List.of(path));
+        TestSetResult set = new TestSetResult(testCase, 1, Browser.CHROME, "hierarchy");
+        TestRunResult result = new TestRunResult(List.of(set), timestamp, ResultIndicator.SUCCESS, 1L, 2L, 3L,
+                "hierarchy");
+        Long runId = transactions.execute(status -> {
+            Long id = runs.storeTestRunResult(result)
+                          .id();
+            entityManager.flush();
+            entityManager.clear();
+            return id;
+        });
+
+        Long setId = database.queryForObject("select id from test_set_result_entity where test_run_id = ?", Long.class,
+                runId);
+
+        assertThat(sets.getTestSetResult(setId)
+                       .orElseThrow()
+                       .testPlanLabel()).isEqualTo("hierarchy");
     }
 
-    private List<Long> resultRowCounts() {
-        return List.of(count("test_run_result_entity"), count("test_set_result_entity"),
-                count("test_case_result_entity"), count("test_path_result_entity"), count("result_entity"),
-                count("result_screenshot_entity"), count("downloaded_file_entity"));
+    @Test
+    @DisplayName("A committed test path retains its generated label")
+    void shouldReloadPathLabelAfterCommit() {
+        Timestamp timestamp = Timestamp.valueOf("2026-01-01 00:00:00");
+        Success first = Success.builder()
+                               .actionID(11L)
+                               .label("first")
+                               .resultMessage("ok")
+                               .base64Screenshot(Base64.getEncoder()
+                                                       .encodeToString(new byte[]{0, (byte) 0xff, 42}))
+                               .build();
+        Success second = Success.builder()
+                                .actionID(22L)
+                                .label("second")
+                                .resultMessage("ok")
+                                .build();
+        TestPathResult path = new TestPathResult(List.of(first, second),
+                List.of(new FileData(new byte[]{0, (byte) 0xfe, 12}, "proof.bin")));
+        TestCaseResult testCase = new TestCaseResult(timestamp, Browser.CHROME, List.of(path));
+        TestSetResult set = new TestSetResult(testCase, 1, Browser.CHROME, "hierarchy");
+        TestRunResult result = new TestRunResult(List.of(set), timestamp, ResultIndicator.SUCCESS, 1L, 2L, 3L,
+                "hierarchy");
+        Long runId = transactions.execute(status -> {
+            Long id = runs.storeTestRunResult(result)
+                          .id();
+            entityManager.flush();
+            entityManager.clear();
+            return id;
+        });
+
+        Long setId = database.queryForObject("select id from test_set_result_entity where test_run_id = ?", Long.class,
+                runId);
+        Long pathId = database.queryForObject("select id from test_path_result_entity where test_set_result_id = ?",
+                Long.class, setId);
+
+        assertThat(paths.getPathResult(pathId)
+                        .orElseThrow()
+                        .pathLabel()).isEqualTo("Path 1");
     }
 
-    private Long count(String table) {
-        return database.queryForObject("select count(*) from " + table, Long.class);
+    @Test
+    @DisplayName("Committed actions retain their labels and execution order")
+    void shouldReloadActionsInOrderAfterCommit() {
+        Timestamp timestamp = Timestamp.valueOf("2026-01-01 00:00:00");
+        Success first = Success.builder()
+                               .actionID(11L)
+                               .label("first")
+                               .resultMessage("ok")
+                               .base64Screenshot(Base64.getEncoder()
+                                                       .encodeToString(new byte[]{0, (byte) 0xff, 42}))
+                               .build();
+        Success second = Success.builder()
+                                .actionID(22L)
+                                .label("second")
+                                .resultMessage("ok")
+                                .build();
+        TestPathResult path = new TestPathResult(List.of(first, second),
+                List.of(new FileData(new byte[]{0, (byte) 0xfe, 12}, "proof.bin")));
+        TestCaseResult testCase = new TestCaseResult(timestamp, Browser.CHROME, List.of(path));
+        TestSetResult set = new TestSetResult(testCase, 1, Browser.CHROME, "hierarchy");
+        TestRunResult result = new TestRunResult(List.of(set), timestamp, ResultIndicator.SUCCESS, 1L, 2L, 3L,
+                "hierarchy");
+        Long runId = transactions.execute(status -> {
+            Long id = runs.storeTestRunResult(result)
+                          .id();
+            entityManager.flush();
+            entityManager.clear();
+            return id;
+        });
+
+        Long setId = database.queryForObject("select id from test_set_result_entity where test_run_id = ?", Long.class,
+                runId);
+        Long pathId = database.queryForObject("select id from test_path_result_entity where test_set_result_id = ?",
+                Long.class, setId);
+        List<PersistedActionResult> reloaded = actions.listActionResultChain(pathId)
+                                                      .orElseThrow();
+
+        assertThat(reloaded).extracting(PersistedActionResult::label)
+                            .containsExactly("first", "second");
+    }
+
+    @Test
+    @DisplayName("Committed actions retain their IDs in execution order")
+    void shouldReloadActionIdsInOrderAfterCommit() {
+        Timestamp timestamp = Timestamp.valueOf("2026-01-01 00:00:00");
+        Success first = Success.builder()
+                               .actionID(11L)
+                               .label("first")
+                               .resultMessage("ok")
+                               .base64Screenshot(Base64.getEncoder()
+                                                       .encodeToString(new byte[]{0, (byte) 0xff, 42}))
+                               .build();
+        Success second = Success.builder()
+                                .actionID(22L)
+                                .label("second")
+                                .resultMessage("ok")
+                                .build();
+        TestPathResult path = new TestPathResult(List.of(first, second),
+                List.of(new FileData(new byte[]{0, (byte) 0xfe, 12}, "proof.bin")));
+        TestCaseResult testCase = new TestCaseResult(timestamp, Browser.CHROME, List.of(path));
+        TestSetResult set = new TestSetResult(testCase, 1, Browser.CHROME, "hierarchy");
+        TestRunResult result = new TestRunResult(List.of(set), timestamp, ResultIndicator.SUCCESS, 1L, 2L, 3L,
+                "hierarchy");
+        Long runId = transactions.execute(status -> {
+            Long id = runs.storeTestRunResult(result)
+                          .id();
+            entityManager.flush();
+            entityManager.clear();
+            return id;
+        });
+
+        Long setId = database.queryForObject("select id from test_set_result_entity where test_run_id = ?", Long.class,
+                runId);
+        Long pathId = database.queryForObject("select id from test_path_result_entity where test_set_result_id = ?",
+                Long.class, setId);
+        List<PersistedActionResult> reloaded = actions.listActionResultChain(pathId)
+                                                      .orElseThrow();
+
+        assertThat(reloaded).extracting(PersistedActionResult::actionId)
+                            .containsExactly(11L, 22L);
+    }
+
+    @Test
+    @DisplayName("A committed action retains its screenshot bytes")
+    void shouldReloadScreenshotBytesAfterCommit() {
+        Timestamp timestamp = Timestamp.valueOf("2026-01-01 00:00:00");
+        Success first = Success.builder()
+                               .actionID(11L)
+                               .label("first")
+                               .resultMessage("ok")
+                               .base64Screenshot(Base64.getEncoder()
+                                                       .encodeToString(new byte[]{0, (byte) 0xff, 42}))
+                               .build();
+        Success second = Success.builder()
+                                .actionID(22L)
+                                .label("second")
+                                .resultMessage("ok")
+                                .build();
+        TestPathResult path = new TestPathResult(List.of(first, second),
+                List.of(new FileData(new byte[]{0, (byte) 0xfe, 12}, "proof.bin")));
+        TestCaseResult testCase = new TestCaseResult(timestamp, Browser.CHROME, List.of(path));
+        TestSetResult set = new TestSetResult(testCase, 1, Browser.CHROME, "binary-hierarchy");
+        TestRunResult result = new TestRunResult(List.of(set), timestamp, ResultIndicator.SUCCESS, 1L, 2L, 3L,
+                "binary-hierarchy");
+        Long runId = transactions.execute(status -> {
+            Long id = runs.storeTestRunResult(result)
+                          .id();
+            entityManager.flush();
+            entityManager.clear();
+            return id;
+        });
+        Long setId = database.queryForObject("select id from test_set_result_entity where test_run_id = ?", Long.class,
+                runId);
+        Long pathId = database.queryForObject("select id from test_path_result_entity where test_set_result_id = ?",
+                Long.class, setId);
+        Long actionId = actions.listActionResultChain(pathId)
+                               .orElseThrow()
+                               .getFirst()
+                               .id();
+
+        byte[] screenshot = screenshots.findInPath(
+                new ActionResultScreenshotQueryService.PathActionScreenshot(pathId, actionId))
+                                       .orElseThrow()
+                                       .content();
+        assertThat(screenshot).containsExactly(0, (byte) 0xff, 42);
+
+    }
+
+    @Test
+    @DisplayName("A committed path retains its downloaded file bytes")
+    void shouldReloadDownloadedBytesAfterCommit() {
+        Timestamp timestamp = Timestamp.valueOf("2026-01-01 00:00:00");
+        Success first = Success.builder()
+                               .actionID(11L)
+                               .label("first")
+                               .resultMessage("ok")
+                               .base64Screenshot(Base64.getEncoder()
+                                                       .encodeToString(new byte[]{0, (byte) 0xff, 42}))
+                               .build();
+        Success second = Success.builder()
+                                .actionID(22L)
+                                .label("second")
+                                .resultMessage("ok")
+                                .build();
+        TestPathResult path = new TestPathResult(List.of(first, second),
+                List.of(new FileData(new byte[]{0, (byte) 0xfe, 12}, "proof.bin")));
+        TestCaseResult testCase = new TestCaseResult(timestamp, Browser.CHROME, List.of(path));
+        TestSetResult set = new TestSetResult(testCase, 1, Browser.CHROME, "binary-hierarchy");
+        TestRunResult result = new TestRunResult(List.of(set), timestamp, ResultIndicator.SUCCESS, 1L, 2L, 3L,
+                "binary-hierarchy");
+        Long runId = transactions.execute(status -> {
+            Long id = runs.storeTestRunResult(result)
+                          .id();
+            entityManager.flush();
+            entityManager.clear();
+            return id;
+        });
+        Long setId = database.queryForObject("select id from test_set_result_entity where test_run_id = ?", Long.class,
+                runId);
+        Long pathId = database.queryForObject("select id from test_path_result_entity where test_set_result_id = ?",
+                Long.class, setId);
+        Long fileId = database.queryForObject("select id from downloaded_file_entity where test_path_result_id = ?",
+                Long.class, pathId);
+
+        byte[] download = artifacts.findArtifactInPath(new ArtifactQueryService.PathArtifact(pathId, fileId))
+                                   .orElseThrow()
+                                   .content();
+
+        assertThat(download).containsExactly(0, (byte) 0xfe, 12);
+
+    }
+
+    @Test
+    @DisplayName("Should Roll Back Every Result Table when Downloaded File Violates Schema Constraint")
+    void shouldRollBackEveryResultTable_whenDownloadedFileViolatesSchemaConstraint() {
+        List<Long> before = List.of(database.queryForObject("select count(*) from test_run_result_entity", Long.class),
+                database.queryForObject("select count(*) from test_set_result_entity", Long.class),
+                database.queryForObject("select count(*) from test_case_result_entity", Long.class),
+                database.queryForObject("select count(*) from test_path_result_entity", Long.class),
+                database.queryForObject("select count(*) from result_entity", Long.class),
+                database.queryForObject("select count(*) from result_screenshot_entity", Long.class),
+                database.queryForObject("select count(*) from downloaded_file_entity", Long.class));
+        Timestamp timestamp = Timestamp.valueOf("2026-01-01 00:00:00");
+        Success first = Success.builder()
+                               .actionID(11L)
+                               .label("first")
+                               .resultMessage("ok")
+                               .base64Screenshot(Base64.getEncoder()
+                                                       .encodeToString(new byte[]{0, (byte) 0xff, 42}))
+                               .build();
+        Success second = Success.builder()
+                                .actionID(22L)
+                                .label("second")
+                                .resultMessage("ok")
+                                .build();
+        TestPathResult path = new TestPathResult(List.of(first, second),
+                List.of(new FileData(new byte[]{0, (byte) 0xfe, 12}, "x".repeat(300))));
+        TestCaseResult testCase = new TestCaseResult(timestamp, Browser.CHROME, List.of(path));
+        TestSetResult set = new TestSetResult(testCase, 1, Browser.CHROME, "rollback");
+        TestRunResult result = new TestRunResult(List.of(set), timestamp, ResultIndicator.SUCCESS, 1L, 2L, 3L,
+                "rollback");
+
+        assertThatThrownBy(() -> transactions.execute(status -> {
+            runs.storeTestRunResult(result);
+            entityManager.flush();
+            return null;
+        })).isInstanceOf(Exception.class);
+        assertThat(List.of(database.queryForObject("select count(*) from test_run_result_entity", Long.class),
+                database.queryForObject("select count(*) from test_set_result_entity", Long.class),
+                database.queryForObject("select count(*) from test_case_result_entity", Long.class),
+                database.queryForObject("select count(*) from test_path_result_entity", Long.class),
+                database.queryForObject("select count(*) from result_entity", Long.class),
+                database.queryForObject("select count(*) from result_screenshot_entity", Long.class),
+                database.queryForObject("select count(*) from downloaded_file_entity", Long.class))).isEqualTo(before);
     }
 
 }

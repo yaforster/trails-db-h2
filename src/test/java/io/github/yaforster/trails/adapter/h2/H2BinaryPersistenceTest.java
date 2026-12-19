@@ -5,6 +5,7 @@ import io.github.yaforster.trails.adapter.h2.artifact.DownloadedFileRepository;
 import io.github.yaforster.trails.adapter.h2.user.UserProfileEntity;
 import io.github.yaforster.trails.adapter.h2.user.UserProfileRepository;
 import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -30,6 +31,7 @@ class H2BinaryPersistenceTest {
     TransactionTemplate transactions;
 
     @Test
+    @DisplayName("Should Round Trip Binary Downloaded File when Content Contains Zero And High Bytes")
     void shouldRoundTripBinaryDownloadedFile_whenContentContainsZeroAndHighBytes() {
         byte[] content = {0, (byte) 0xFF, 42};
         Long fileId = transactions.execute(status -> {
@@ -45,6 +47,7 @@ class H2BinaryPersistenceTest {
     }
 
     @Test
+    @DisplayName("Should Round Trip Profile Picture when Uuid Uses Char Mapping")
     void shouldRoundTripProfilePicture_whenUuidUsesCharMapping() {
         UUID userId = UUID.randomUUID();
         UserProfileEntity profile = new UserProfileEntity().setUserId(userId)
