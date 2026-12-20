@@ -1,17 +1,17 @@
 package io.github.yaforster.trails.adapter.h2;
 
-import io.github.yaforster.trails.sdk.composition.TrailsPersistenceRegistration;
-import io.github.yaforster.trails.sdk.composition.TrailsCompositionValidator;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 import io.github.yaforster.trails.sdk.composition.AdapterId;
+import io.github.yaforster.trails.sdk.composition.TrailsCompositionValidator;
+import io.github.yaforster.trails.sdk.composition.TrailsPersistenceRegistration;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.TestPropertySource;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import java.util.List;
 
 @SpringBootTest
 @TestPropertySource(properties = {
@@ -26,8 +26,7 @@ class TrailsH2AutoConfigurationTest {
     @Test
     @DisplayName("Should Register The H2 Adapter Identifier")
     void shouldRegisterTheH2AdapterIdentifier() {
-        assertThat(persistenceRegistration.adapterId()
-                                          .value()).isEqualTo("h2");
+        assertThat(persistenceRegistration.adapterId().value()).isEqualTo("h2");
     }
 
     @Test
@@ -42,10 +41,9 @@ class TrailsH2AutoConfigurationTest {
         TrailsPersistenceRegistration customerProvider = new TrailsPersistenceRegistration(new AdapterId("customer"),
                 persistenceRegistration.ports());
 
-        assertThatThrownBy(() -> TrailsCompositionValidator.validate(List.of(persistenceRegistration,
-                customerProvider), List.of(), List.of(), List.of(),
-                List.of())).isInstanceOf(IllegalStateException.class)
-                           .hasMessageContaining("exactly one persistence registration is required, found 2");
+        assertThatThrownBy(() -> TrailsCompositionValidator.validate(List.of(persistenceRegistration, customerProvider),
+                List.of(), List.of(), List.of(), List.of())).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("exactly one persistence registration is required, found 2");
     }
 
 }

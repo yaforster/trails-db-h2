@@ -1,5 +1,8 @@
 package io.github.yaforster.trails.adapter.h2.result.run;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 import io.github.yaforster.trails.adapter.h2.application.ApplicationEntity;
 import io.github.yaforster.trails.adapter.h2.stage.StageEntity;
 import io.github.yaforster.trails.adapter.h2.tag.TagEntity;
@@ -21,6 +24,9 @@ import io.github.yaforster.trails.core.test.TestRunResult;
 import io.github.yaforster.trails.core.test.TestSetResult;
 import io.github.yaforster.trails.core.test.result.Success;
 import jakarta.persistence.EntityManager;
+import java.sql.Timestamp;
+import java.util.Base64;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,13 +34,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
-
-import java.sql.Timestamp;
-import java.util.Base64;
-import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
 @TestPropertySource(properties = {"spring.datasource.url=jdbc:h2:mem:h2-result-hierarchy;DB_CLOSE_DELAY=-1",
@@ -67,11 +66,11 @@ class H2ResultHierarchyPersistenceTest {
             ApplicationEntity application = new ApplicationEntity().setLabel("tagged application");
             entityManager.persist(application);
             StageEntity stage = new StageEntity().setApplicationId(application.getId())
-                                                 .setLabel("tagged stage")
-                                                 .setUrl("https://example.com");
+                    .setLabel("tagged stage")
+                    .setUrl("https://example.com");
             entityManager.persist(stage);
             TagEntity tag = new TagEntity().setLabel("regression-shouldReloadTagSnapshotByReference")
-                                           .setNormalizedLabel("regression-shouldReloadTagSnapshotByReference");
+                    .setNormalizedLabel("regression-shouldReloadTagSnapshotByReference");
             entityManager.persist(tag);
             return new TaggedRunContext(application.getId(), stage.getId(), tag.getId());
         });
@@ -79,14 +78,12 @@ class H2ResultHierarchyPersistenceTest {
         TestRunResult tagged = new TestRunResult(List.of(), timestamp, ResultIndicator.SUCCESS, context.applicationId(),
                 context.stageId(), 3L, "tagged run", List.of(context.tagId()));
         Long runId = transactions.execute(status -> {
-            Long id = runs.storeTestRunResult(tagged)
-                          .id();
+            Long id = runs.storeTestRunResult(tagged).id();
             entityManager.flush();
             entityManager.clear();
             return id;
         });
-        var result = runs.getTestRunResult(new TestRunResultDatabaseService.TestRunReference(runId))
-                         .orElseThrow();
+        var result = runs.getTestRunResult(new TestRunResultDatabaseService.TestRunReference(runId)).orElseThrow();
 
         assertThat(result.tagIds()).containsExactly(context.tagId());
     }
@@ -98,11 +95,11 @@ class H2ResultHierarchyPersistenceTest {
             ApplicationEntity application = new ApplicationEntity().setLabel("tagged application");
             entityManager.persist(application);
             StageEntity stage = new StageEntity().setApplicationId(application.getId())
-                                                 .setLabel("tagged stage")
-                                                 .setUrl("https://example.com");
+                    .setLabel("tagged stage")
+                    .setUrl("https://example.com");
             entityManager.persist(stage);
             TagEntity tag = new TagEntity().setLabel("regression-shouldReloadTagSnapshotByDetails")
-                                           .setNormalizedLabel("regression-shouldReloadTagSnapshotByDetails");
+                    .setNormalizedLabel("regression-shouldReloadTagSnapshotByDetails");
             entityManager.persist(tag);
             return new TaggedRunContext(application.getId(), stage.getId(), tag.getId());
         });
@@ -110,16 +107,14 @@ class H2ResultHierarchyPersistenceTest {
         TestRunResult tagged = new TestRunResult(List.of(), timestamp, ResultIndicator.SUCCESS, context.applicationId(),
                 context.stageId(), 3L, "tagged run", List.of(context.tagId()));
         Long runId = transactions.execute(status -> {
-            Long id = runs.storeTestRunResult(tagged)
-                          .id();
+            Long id = runs.storeTestRunResult(tagged).id();
             entityManager.flush();
             entityManager.clear();
             return id;
         });
         var details = new TestRunResultDatabaseService.TestRunResultDetails(context.applicationId(), context.stageId(),
                 runId);
-        var result = runs.getTestRunResult(details)
-                         .orElseThrow();
+        var result = runs.getTestRunResult(details).orElseThrow();
 
         assertThat(result.tagIds()).containsExactly(context.tagId());
     }
@@ -131,11 +126,11 @@ class H2ResultHierarchyPersistenceTest {
             ApplicationEntity application = new ApplicationEntity().setLabel("tagged application");
             entityManager.persist(application);
             StageEntity stage = new StageEntity().setApplicationId(application.getId())
-                                                 .setLabel("tagged stage")
-                                                 .setUrl("https://example.com");
+                    .setLabel("tagged stage")
+                    .setUrl("https://example.com");
             entityManager.persist(stage);
             TagEntity tag = new TagEntity().setLabel("regression-shouldReloadTagSnapshotInUnfilteredPage")
-                                           .setNormalizedLabel("regression-shouldReloadTagSnapshotInUnfilteredPage");
+                    .setNormalizedLabel("regression-shouldReloadTagSnapshotInUnfilteredPage");
             entityManager.persist(tag);
             return new TaggedRunContext(application.getId(), stage.getId(), tag.getId());
         });
@@ -143,19 +138,17 @@ class H2ResultHierarchyPersistenceTest {
         TestRunResult tagged = new TestRunResult(List.of(), timestamp, ResultIndicator.SUCCESS, context.applicationId(),
                 context.stageId(), 3L, "tagged run", List.of(context.tagId()));
         Long runId = transactions.execute(status -> {
-            Long id = runs.storeTestRunResult(tagged)
-                          .id();
+            Long id = runs.storeTestRunResult(tagged).id();
             entityManager.flush();
             entityManager.clear();
             return id;
         });
         var query = new TestRunResultDatabaseService.TestRunPage(context.applicationId(), context.stageId(), 0, 10,
                 TagFilter.none());
-        var page = runs.listTestRuns(query)
-                       .orElseThrow();
+        var page = runs.listTestRuns(query).orElseThrow();
 
         assertThat(page.items()).singleElement()
-                                .satisfies(run -> assertThat(run.tagIds()).containsExactly(context.tagId()));
+                .satisfies(run -> assertThat(run.tagIds()).containsExactly(context.tagId()));
     }
 
     @Test
@@ -165,11 +158,11 @@ class H2ResultHierarchyPersistenceTest {
             ApplicationEntity application = new ApplicationEntity().setLabel("tagged application");
             entityManager.persist(application);
             StageEntity stage = new StageEntity().setApplicationId(application.getId())
-                                                 .setLabel("tagged stage")
-                                                 .setUrl("https://example.com");
+                    .setLabel("tagged stage")
+                    .setUrl("https://example.com");
             entityManager.persist(stage);
             TagEntity tag = new TagEntity().setLabel("regression-shouldReloadTagSnapshotInAnyMatchPage")
-                                           .setNormalizedLabel("regression-shouldReloadTagSnapshotInAnyMatchPage");
+                    .setNormalizedLabel("regression-shouldReloadTagSnapshotInAnyMatchPage");
             entityManager.persist(tag);
             return new TaggedRunContext(application.getId(), stage.getId(), tag.getId());
         });
@@ -177,8 +170,7 @@ class H2ResultHierarchyPersistenceTest {
         TestRunResult tagged = new TestRunResult(List.of(), timestamp, ResultIndicator.SUCCESS, context.applicationId(),
                 context.stageId(), 3L, "tagged run", List.of(context.tagId()));
         Long runId = transactions.execute(status -> {
-            Long id = runs.storeTestRunResult(tagged)
-                          .id();
+            Long id = runs.storeTestRunResult(tagged).id();
             entityManager.flush();
             entityManager.clear();
             return id;
@@ -186,11 +178,10 @@ class H2ResultHierarchyPersistenceTest {
         TagFilter filter = new TagFilter(List.of(context.tagId()), TagMatchMode.ANY);
         var query = new TestRunResultDatabaseService.TestRunPage(context.applicationId(), context.stageId(), 0, 10,
                 filter);
-        var page = runs.listTestRuns(query)
-                       .orElseThrow();
+        var page = runs.listTestRuns(query).orElseThrow();
 
         assertThat(page.items()).singleElement()
-                                .satisfies(run -> assertThat(run.tagIds()).containsExactly(context.tagId()));
+                .satisfies(run -> assertThat(run.tagIds()).containsExactly(context.tagId()));
     }
 
     @Test
@@ -200,11 +191,11 @@ class H2ResultHierarchyPersistenceTest {
             ApplicationEntity application = new ApplicationEntity().setLabel("tagged application");
             entityManager.persist(application);
             StageEntity stage = new StageEntity().setApplicationId(application.getId())
-                                                 .setLabel("tagged stage")
-                                                 .setUrl("https://example.com");
+                    .setLabel("tagged stage")
+                    .setUrl("https://example.com");
             entityManager.persist(stage);
             TagEntity tag = new TagEntity().setLabel("regression-shouldReloadTagSnapshotInAllMatchPage")
-                                           .setNormalizedLabel("regression-shouldReloadTagSnapshotInAllMatchPage");
+                    .setNormalizedLabel("regression-shouldReloadTagSnapshotInAllMatchPage");
             entityManager.persist(tag);
             return new TaggedRunContext(application.getId(), stage.getId(), tag.getId());
         });
@@ -212,8 +203,7 @@ class H2ResultHierarchyPersistenceTest {
         TestRunResult tagged = new TestRunResult(List.of(), timestamp, ResultIndicator.SUCCESS, context.applicationId(),
                 context.stageId(), 3L, "tagged run", List.of(context.tagId()));
         Long runId = transactions.execute(status -> {
-            Long id = runs.storeTestRunResult(tagged)
-                          .id();
+            Long id = runs.storeTestRunResult(tagged).id();
             entityManager.flush();
             entityManager.clear();
             return id;
@@ -221,32 +211,25 @@ class H2ResultHierarchyPersistenceTest {
         TagFilter filter = new TagFilter(List.of(context.tagId()), TagMatchMode.ALL);
         var query = new TestRunResultDatabaseService.TestRunPage(context.applicationId(), context.stageId(), 0, 10,
                 filter);
-        var page = runs.listTestRuns(query)
-                       .orElseThrow();
+        var page = runs.listTestRuns(query).orElseThrow();
 
         assertThat(page.items()).singleElement()
-                                .satisfies(run -> assertThat(run.tagIds()).containsExactly(context.tagId()));
+                .satisfies(run -> assertThat(run.tagIds()).containsExactly(context.tagId()));
     }
 
-    private record TaggedRunContext(Long applicationId, Long stageId, Long tagId) {
-    }
+    private record TaggedRunContext(Long applicationId, Long stageId, Long tagId) {}
 
     @Test
     @DisplayName("A committed run retains its label")
     void shouldReloadRunLabelAfterCommit() {
         Timestamp timestamp = Timestamp.valueOf("2026-01-01 00:00:00");
         Success first = Success.builder()
-                               .actionID(11L)
-                               .label("first")
-                               .resultMessage("ok")
-                               .base64Screenshot(Base64.getEncoder()
-                                                       .encodeToString(new byte[]{0, (byte) 0xff, 42}))
-                               .build();
-        Success second = Success.builder()
-                                .actionID(22L)
-                                .label("second")
-                                .resultMessage("ok")
-                                .build();
+                .actionID(11L)
+                .label("first")
+                .resultMessage("ok")
+                .base64Screenshot(Base64.getEncoder().encodeToString(new byte[]{0, (byte) 0xff, 42}))
+                .build();
+        Success second = Success.builder().actionID(22L).label("second").resultMessage("ok").build();
         TestPathResult path = new TestPathResult(List.of(first, second),
                 List.of(new FileData(new byte[]{0, (byte) 0xfe, 12}, "proof.bin")));
         TestCaseResult testCase = new TestCaseResult(timestamp, Browser.CHROME, List.of(path));
@@ -254,16 +237,15 @@ class H2ResultHierarchyPersistenceTest {
         TestRunResult result = new TestRunResult(List.of(set), timestamp, ResultIndicator.SUCCESS, 1L, 2L, 3L,
                 "hierarchy");
         Long runId = transactions.execute(status -> {
-            Long id = runs.storeTestRunResult(result)
-                          .id();
+            Long id = runs.storeTestRunResult(result).id();
             entityManager.flush();
             entityManager.clear();
             return id;
         });
 
-        assertThat(runs.getTestRunResult(new TestRunResultDatabaseService.TestRunReference(runId))
-                       .orElseThrow()
-                       .label()).isEqualTo("hierarchy");
+        assertThat(
+                runs.getTestRunResult(new TestRunResultDatabaseService.TestRunReference(runId)).orElseThrow().label())
+                .isEqualTo("hierarchy");
     }
 
     @Test
@@ -271,17 +253,12 @@ class H2ResultHierarchyPersistenceTest {
     void shouldReloadSetLabelAfterCommit() {
         Timestamp timestamp = Timestamp.valueOf("2026-01-01 00:00:00");
         Success first = Success.builder()
-                               .actionID(11L)
-                               .label("first")
-                               .resultMessage("ok")
-                               .base64Screenshot(Base64.getEncoder()
-                                                       .encodeToString(new byte[]{0, (byte) 0xff, 42}))
-                               .build();
-        Success second = Success.builder()
-                                .actionID(22L)
-                                .label("second")
-                                .resultMessage("ok")
-                                .build();
+                .actionID(11L)
+                .label("first")
+                .resultMessage("ok")
+                .base64Screenshot(Base64.getEncoder().encodeToString(new byte[]{0, (byte) 0xff, 42}))
+                .build();
+        Success second = Success.builder().actionID(22L).label("second").resultMessage("ok").build();
         TestPathResult path = new TestPathResult(List.of(first, second),
                 List.of(new FileData(new byte[]{0, (byte) 0xfe, 12}, "proof.bin")));
         TestCaseResult testCase = new TestCaseResult(timestamp, Browser.CHROME, List.of(path));
@@ -289,8 +266,7 @@ class H2ResultHierarchyPersistenceTest {
         TestRunResult result = new TestRunResult(List.of(set), timestamp, ResultIndicator.SUCCESS, 1L, 2L, 3L,
                 "hierarchy");
         Long runId = transactions.execute(status -> {
-            Long id = runs.storeTestRunResult(result)
-                          .id();
+            Long id = runs.storeTestRunResult(result).id();
             entityManager.flush();
             entityManager.clear();
             return id;
@@ -299,9 +275,7 @@ class H2ResultHierarchyPersistenceTest {
         Long setId = database.queryForObject("select id from test_set_result_entity where test_run_id = ?", Long.class,
                 runId);
 
-        assertThat(sets.getTestSetResult(setId)
-                       .orElseThrow()
-                       .testPlanLabel()).isEqualTo("hierarchy");
+        assertThat(sets.getTestSetResult(setId).orElseThrow().testPlanLabel()).isEqualTo("hierarchy");
     }
 
     @Test
@@ -309,17 +283,12 @@ class H2ResultHierarchyPersistenceTest {
     void shouldReloadPathLabelAfterCommit() {
         Timestamp timestamp = Timestamp.valueOf("2026-01-01 00:00:00");
         Success first = Success.builder()
-                               .actionID(11L)
-                               .label("first")
-                               .resultMessage("ok")
-                               .base64Screenshot(Base64.getEncoder()
-                                                       .encodeToString(new byte[]{0, (byte) 0xff, 42}))
-                               .build();
-        Success second = Success.builder()
-                                .actionID(22L)
-                                .label("second")
-                                .resultMessage("ok")
-                                .build();
+                .actionID(11L)
+                .label("first")
+                .resultMessage("ok")
+                .base64Screenshot(Base64.getEncoder().encodeToString(new byte[]{0, (byte) 0xff, 42}))
+                .build();
+        Success second = Success.builder().actionID(22L).label("second").resultMessage("ok").build();
         TestPathResult path = new TestPathResult(List.of(first, second),
                 List.of(new FileData(new byte[]{0, (byte) 0xfe, 12}, "proof.bin")));
         TestCaseResult testCase = new TestCaseResult(timestamp, Browser.CHROME, List.of(path));
@@ -327,8 +296,7 @@ class H2ResultHierarchyPersistenceTest {
         TestRunResult result = new TestRunResult(List.of(set), timestamp, ResultIndicator.SUCCESS, 1L, 2L, 3L,
                 "hierarchy");
         Long runId = transactions.execute(status -> {
-            Long id = runs.storeTestRunResult(result)
-                          .id();
+            Long id = runs.storeTestRunResult(result).id();
             entityManager.flush();
             entityManager.clear();
             return id;
@@ -339,9 +307,7 @@ class H2ResultHierarchyPersistenceTest {
         Long pathId = database.queryForObject("select id from test_path_result_entity where test_set_result_id = ?",
                 Long.class, setId);
 
-        assertThat(paths.getPathResult(pathId)
-                        .orElseThrow()
-                        .pathLabel()).isEqualTo("Path 1");
+        assertThat(paths.getPathResult(pathId).orElseThrow().pathLabel()).isEqualTo("Path 1");
     }
 
     @Test
@@ -349,17 +315,12 @@ class H2ResultHierarchyPersistenceTest {
     void shouldReloadActionsInOrderAfterCommit() {
         Timestamp timestamp = Timestamp.valueOf("2026-01-01 00:00:00");
         Success first = Success.builder()
-                               .actionID(11L)
-                               .label("first")
-                               .resultMessage("ok")
-                               .base64Screenshot(Base64.getEncoder()
-                                                       .encodeToString(new byte[]{0, (byte) 0xff, 42}))
-                               .build();
-        Success second = Success.builder()
-                                .actionID(22L)
-                                .label("second")
-                                .resultMessage("ok")
-                                .build();
+                .actionID(11L)
+                .label("first")
+                .resultMessage("ok")
+                .base64Screenshot(Base64.getEncoder().encodeToString(new byte[]{0, (byte) 0xff, 42}))
+                .build();
+        Success second = Success.builder().actionID(22L).label("second").resultMessage("ok").build();
         TestPathResult path = new TestPathResult(List.of(first, second),
                 List.of(new FileData(new byte[]{0, (byte) 0xfe, 12}, "proof.bin")));
         TestCaseResult testCase = new TestCaseResult(timestamp, Browser.CHROME, List.of(path));
@@ -367,8 +328,7 @@ class H2ResultHierarchyPersistenceTest {
         TestRunResult result = new TestRunResult(List.of(set), timestamp, ResultIndicator.SUCCESS, 1L, 2L, 3L,
                 "hierarchy");
         Long runId = transactions.execute(status -> {
-            Long id = runs.storeTestRunResult(result)
-                          .id();
+            Long id = runs.storeTestRunResult(result).id();
             entityManager.flush();
             entityManager.clear();
             return id;
@@ -378,11 +338,9 @@ class H2ResultHierarchyPersistenceTest {
                 runId);
         Long pathId = database.queryForObject("select id from test_path_result_entity where test_set_result_id = ?",
                 Long.class, setId);
-        List<PersistedActionResult> reloaded = actions.listActionResultChain(pathId)
-                                                      .orElseThrow();
+        List<PersistedActionResult> reloaded = actions.listActionResultChain(pathId).orElseThrow();
 
-        assertThat(reloaded).extracting(PersistedActionResult::label)
-                            .containsExactly("first", "second");
+        assertThat(reloaded).extracting(PersistedActionResult::label).containsExactly("first", "second");
     }
 
     @Test
@@ -390,17 +348,12 @@ class H2ResultHierarchyPersistenceTest {
     void shouldReloadActionIdsInOrderAfterCommit() {
         Timestamp timestamp = Timestamp.valueOf("2026-01-01 00:00:00");
         Success first = Success.builder()
-                               .actionID(11L)
-                               .label("first")
-                               .resultMessage("ok")
-                               .base64Screenshot(Base64.getEncoder()
-                                                       .encodeToString(new byte[]{0, (byte) 0xff, 42}))
-                               .build();
-        Success second = Success.builder()
-                                .actionID(22L)
-                                .label("second")
-                                .resultMessage("ok")
-                                .build();
+                .actionID(11L)
+                .label("first")
+                .resultMessage("ok")
+                .base64Screenshot(Base64.getEncoder().encodeToString(new byte[]{0, (byte) 0xff, 42}))
+                .build();
+        Success second = Success.builder().actionID(22L).label("second").resultMessage("ok").build();
         TestPathResult path = new TestPathResult(List.of(first, second),
                 List.of(new FileData(new byte[]{0, (byte) 0xfe, 12}, "proof.bin")));
         TestCaseResult testCase = new TestCaseResult(timestamp, Browser.CHROME, List.of(path));
@@ -408,8 +361,7 @@ class H2ResultHierarchyPersistenceTest {
         TestRunResult result = new TestRunResult(List.of(set), timestamp, ResultIndicator.SUCCESS, 1L, 2L, 3L,
                 "hierarchy");
         Long runId = transactions.execute(status -> {
-            Long id = runs.storeTestRunResult(result)
-                          .id();
+            Long id = runs.storeTestRunResult(result).id();
             entityManager.flush();
             entityManager.clear();
             return id;
@@ -419,11 +371,9 @@ class H2ResultHierarchyPersistenceTest {
                 runId);
         Long pathId = database.queryForObject("select id from test_path_result_entity where test_set_result_id = ?",
                 Long.class, setId);
-        List<PersistedActionResult> reloaded = actions.listActionResultChain(pathId)
-                                                      .orElseThrow();
+        List<PersistedActionResult> reloaded = actions.listActionResultChain(pathId).orElseThrow();
 
-        assertThat(reloaded).extracting(PersistedActionResult::actionId)
-                            .containsExactly(11L, 22L);
+        assertThat(reloaded).extracting(PersistedActionResult::actionId).containsExactly(11L, 22L);
     }
 
     @Test
@@ -431,17 +381,12 @@ class H2ResultHierarchyPersistenceTest {
     void shouldReloadScreenshotBytesAfterCommit() {
         Timestamp timestamp = Timestamp.valueOf("2026-01-01 00:00:00");
         Success first = Success.builder()
-                               .actionID(11L)
-                               .label("first")
-                               .resultMessage("ok")
-                               .base64Screenshot(Base64.getEncoder()
-                                                       .encodeToString(new byte[]{0, (byte) 0xff, 42}))
-                               .build();
-        Success second = Success.builder()
-                                .actionID(22L)
-                                .label("second")
-                                .resultMessage("ok")
-                                .build();
+                .actionID(11L)
+                .label("first")
+                .resultMessage("ok")
+                .base64Screenshot(Base64.getEncoder().encodeToString(new byte[]{0, (byte) 0xff, 42}))
+                .build();
+        Success second = Success.builder().actionID(22L).label("second").resultMessage("ok").build();
         TestPathResult path = new TestPathResult(List.of(first, second),
                 List.of(new FileData(new byte[]{0, (byte) 0xfe, 12}, "proof.bin")));
         TestCaseResult testCase = new TestCaseResult(timestamp, Browser.CHROME, List.of(path));
@@ -449,8 +394,7 @@ class H2ResultHierarchyPersistenceTest {
         TestRunResult result = new TestRunResult(List.of(set), timestamp, ResultIndicator.SUCCESS, 1L, 2L, 3L,
                 "binary-hierarchy");
         Long runId = transactions.execute(status -> {
-            Long id = runs.storeTestRunResult(result)
-                          .id();
+            Long id = runs.storeTestRunResult(result).id();
             entityManager.flush();
             entityManager.clear();
             return id;
@@ -459,15 +403,12 @@ class H2ResultHierarchyPersistenceTest {
                 runId);
         Long pathId = database.queryForObject("select id from test_path_result_entity where test_set_result_id = ?",
                 Long.class, setId);
-        Long actionId = actions.listActionResultChain(pathId)
-                               .orElseThrow()
-                               .getFirst()
-                               .id();
+        Long actionId = actions.listActionResultChain(pathId).orElseThrow().getFirst().id();
 
-        byte[] screenshot = screenshots.findInPath(
-                new ActionResultScreenshotQueryService.PathActionScreenshot(pathId, actionId))
-                                       .orElseThrow()
-                                       .content();
+        byte[] screenshot = screenshots
+                .findInPath(new ActionResultScreenshotQueryService.PathActionScreenshot(pathId, actionId))
+                .orElseThrow()
+                .content();
         assertThat(screenshot).containsExactly(0, (byte) 0xff, 42);
 
     }
@@ -477,17 +418,12 @@ class H2ResultHierarchyPersistenceTest {
     void shouldReloadDownloadedBytesAfterCommit() {
         Timestamp timestamp = Timestamp.valueOf("2026-01-01 00:00:00");
         Success first = Success.builder()
-                               .actionID(11L)
-                               .label("first")
-                               .resultMessage("ok")
-                               .base64Screenshot(Base64.getEncoder()
-                                                       .encodeToString(new byte[]{0, (byte) 0xff, 42}))
-                               .build();
-        Success second = Success.builder()
-                                .actionID(22L)
-                                .label("second")
-                                .resultMessage("ok")
-                                .build();
+                .actionID(11L)
+                .label("first")
+                .resultMessage("ok")
+                .base64Screenshot(Base64.getEncoder().encodeToString(new byte[]{0, (byte) 0xff, 42}))
+                .build();
+        Success second = Success.builder().actionID(22L).label("second").resultMessage("ok").build();
         TestPathResult path = new TestPathResult(List.of(first, second),
                 List.of(new FileData(new byte[]{0, (byte) 0xfe, 12}, "proof.bin")));
         TestCaseResult testCase = new TestCaseResult(timestamp, Browser.CHROME, List.of(path));
@@ -495,8 +431,7 @@ class H2ResultHierarchyPersistenceTest {
         TestRunResult result = new TestRunResult(List.of(set), timestamp, ResultIndicator.SUCCESS, 1L, 2L, 3L,
                 "binary-hierarchy");
         Long runId = transactions.execute(status -> {
-            Long id = runs.storeTestRunResult(result)
-                          .id();
+            Long id = runs.storeTestRunResult(result).id();
             entityManager.flush();
             entityManager.clear();
             return id;
@@ -509,8 +444,8 @@ class H2ResultHierarchyPersistenceTest {
                 Long.class, pathId);
 
         byte[] download = artifacts.findArtifactInPath(new ArtifactQueryService.PathArtifact(pathId, fileId))
-                                   .orElseThrow()
-                                   .content();
+                .orElseThrow()
+                .content();
 
         assertThat(download).containsExactly(0, (byte) 0xfe, 12);
 
@@ -528,17 +463,12 @@ class H2ResultHierarchyPersistenceTest {
                 database.queryForObject("select count(*) from downloaded_file_entity", Long.class));
         Timestamp timestamp = Timestamp.valueOf("2026-01-01 00:00:00");
         Success first = Success.builder()
-                               .actionID(11L)
-                               .label("first")
-                               .resultMessage("ok")
-                               .base64Screenshot(Base64.getEncoder()
-                                                       .encodeToString(new byte[]{0, (byte) 0xff, 42}))
-                               .build();
-        Success second = Success.builder()
-                                .actionID(22L)
-                                .label("second")
-                                .resultMessage("ok")
-                                .build();
+                .actionID(11L)
+                .label("first")
+                .resultMessage("ok")
+                .base64Screenshot(Base64.getEncoder().encodeToString(new byte[]{0, (byte) 0xff, 42}))
+                .build();
+        Success second = Success.builder().actionID(22L).label("second").resultMessage("ok").build();
         TestPathResult path = new TestPathResult(List.of(first, second),
                 List.of(new FileData(new byte[]{0, (byte) 0xfe, 12}, "x".repeat(300))));
         TestCaseResult testCase = new TestCaseResult(timestamp, Browser.CHROME, List.of(path));

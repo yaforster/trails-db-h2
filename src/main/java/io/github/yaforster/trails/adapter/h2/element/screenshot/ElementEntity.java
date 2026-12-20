@@ -2,14 +2,18 @@ package io.github.yaforster.trails.adapter.h2.element.screenshot;
 
 import io.github.yaforster.trails.core.data.ElementType;
 import io.github.yaforster.trails.core.test.action.element.LocatorType;
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Lob;
+import java.sql.Types;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
 import org.hibernate.annotations.JdbcTypeCode;
-
-import java.sql.Types;
 
 @Entity
 @Data

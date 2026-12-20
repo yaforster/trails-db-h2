@@ -2,9 +2,8 @@ package io.github.yaforster.trails.adapter.h2.testplan.promotion;
 
 import io.github.yaforster.trails.adapter.h2.testplan.entity.ActionDetailsEntity;
 import io.github.yaforster.trails.adapter.h2.testplan.entity.details.DownloadedFileCheckDetailsEntity;
-import org.springframework.stereotype.Component;
-
 import java.util.Optional;
+import org.springframework.stereotype.Component;
 
 @Component
 class DownloadedFileCheckDetailsCopyVariant extends AbstractActionDetailsCopyVariant<DownloadedFileCheckDetailsEntity> {

@@ -11,8 +11,8 @@ import io.github.yaforster.trails.app.services.DownloadedFilePersistence;
 import io.github.yaforster.trails.app.services.ElementDatabaseService;
 import io.github.yaforster.trails.app.services.ScreenshotDatabaseService;
 import io.github.yaforster.trails.app.services.StageDatabaseService;
-import io.github.yaforster.trails.app.services.TestDataDatabaseService;
 import io.github.yaforster.trails.app.services.TagDatabaseService;
+import io.github.yaforster.trails.app.services.TestDataDatabaseService;
 import io.github.yaforster.trails.app.services.TestPathResultPersistence;
 import io.github.yaforster.trails.app.services.TestPathResultQueryService;
 import io.github.yaforster.trails.app.services.TestPlanDatabaseService;
@@ -22,14 +22,13 @@ import io.github.yaforster.trails.app.services.TestSetResultQueryService;
 import io.github.yaforster.trails.app.services.UserProfileService;
 import io.github.yaforster.trails.sdk.composition.AdapterId;
 import io.github.yaforster.trails.sdk.composition.TrailsPersistenceRegistration;
+import java.util.Locale;
+import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
-import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
-
-import java.util.Locale;
 
 /** Configures the complete H2-backed Trails persistence capability. */
 @AutoConfiguration

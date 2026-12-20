@@ -1,17 +1,16 @@
 package io.github.yaforster.trails.adapter.h2.testplan.mapper.detail.field;
 
 import io.github.yaforster.trails.adapter.h2.testplan.entity.ActionEntity;
-import io.github.yaforster.trails.adapter.h2.testplan.entity.instruction.ValueComputationInstructionEntity;
-import io.github.yaforster.trails.core.test.Position;
 import io.github.yaforster.trails.adapter.h2.testplan.entity.details.SwitchWebsiteDetailsEntity;
+import io.github.yaforster.trails.adapter.h2.testplan.entity.instruction.ValueComputationInstructionEntity;
 import io.github.yaforster.trails.adapter.h2.testplan.mapper.PositionEntityMapper;
 import io.github.yaforster.trails.adapter.h2.testplan.mapper.ValueComputationInstructionEntityMapper;
+import io.github.yaforster.trails.core.test.Position;
 import io.github.yaforster.trails.core.test.action.browser.SwitchWebsiteAction;
 import io.github.yaforster.trails.core.test.action.value.ValueComputationInstruction;
+import java.util.function.UnaryOperator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-
-import java.util.function.UnaryOperator;
 
 @Component
 @RequiredArgsConstructor
@@ -35,12 +34,12 @@ public class SwitchWebsiteDetailsMapper {
         ValueComputationInstruction resolvedInstruction = instructionResolver.apply(instruction);
         Position position = positionMapper.fromEntity(entity.getPosition());
         return SwitchWebsiteAction.builder()
-                                  .actionID(entity.getId())
-                                  .label(entity.getLabel())
-                                  .nextActions(entity.getNextActions())
-                                  .computationInstruction(resolvedInstruction)
-                                  .position(position)
-                                  .build();
+                .actionID(entity.getId())
+                .label(entity.getLabel())
+                .nextActions(entity.getNextActions())
+                .computationInstruction(resolvedInstruction)
+                .position(position)
+                .build();
     }
 
 }
